@@ -1,0 +1,52 @@
+! ============================================================================
+! Router: R3_Core (Cisco 2911 + HWIC-2T)
+! Role:   Core & Legacy Branch Boundary (OSPF Area 0 <-> RIPv1)
+! ============================================================================
+hostname R3_Core
+!
+no ip domain-lookup
+!
+! --- Core Backbone Link to R1_Edge (OSPF Area 0) ---
+interface GigabitEthernet0/0
+ description Link to R1_Edge (OSPF Area 0)
+ ip address 172.16.0.9 255.255.255.252
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- Core Backbone Link to R2_Core (OSPF Area 0) ---
+interface GigabitEthernet0/1
+ description Link to R2_Core (OSPF Area 0)
+ ip address 172.16.0.6 255.255.255.252
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- Branch 3 WAN Link to R6_RIPv1 (Classful /24 for RIPv1 Compatibility) ---
+interface Serial0/0/0
+ description WAN Link to R6_RIPv1 (RIPv1)
+ ip address 192.168.101.1 255.255.255.0
+ clock rate 64000
+ no shutdown
+!
+! --- OSPF Process 1 (Area 0) with Mutual Redistribution from RIPv1 ---
+router ospf 1
+ router-id 3.3.3.3
+ network 172.16.0.4 0.0.0.3 area 0
+ network 172.16.0.8 0.0.0.3 area 0
+ redistribute rip subnets
+!
+! --- Legacy RIPv1 with Mutual Redistribution from OSPF & Default Originate ---
+! Note: default-information originate allows R6_RIPv1 to reach VLSM OSPF/Internet routes
+router rip
+ version 1
+ network 192.168.101.0
+ redistribute ospf 1 metric 2
+ default-information originate
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ transport input none
+!
+end

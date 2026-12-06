@@ -1,0 +1,36 @@
+! ============================================================================
+! Router: R5_RIPv2 (Cisco 2911 + HWIC-2T)
+! Role:   Branch 2 Router (RIPv2)
+! ============================================================================
+hostname R5_RIPv2
+!
+no ip domain-lookup
+!
+! --- Branch 2 LAN (RIPv2 VLSM /26) ---
+interface GigabitEthernet0/0
+ description Branch 2 LAN (RIPv2)
+ ip address 192.168.30.1 255.255.255.192
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- WAN Link to R2_Core ---
+interface Serial0/0/0
+ description WAN Link to R2_Core (RIPv2)
+ ip address 172.16.0.18 255.255.255.252
+ no shutdown
+!
+! --- RIPv2 ---
+router rip
+ version 2
+ no auto-summary
+ passive-interface GigabitEthernet0/0
+ network 172.16.0.0
+ network 192.168.30.0
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ transport input none
+!
+end

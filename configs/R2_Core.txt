@@ -1,0 +1,99 @@
+! ============================================================================
+! Router: R2_Core (Cisco 2911 + HWIC-2T)
+! Role:   Main Campus Core & DHCP Server (OSPF Area 0 <-> RIPv2, ROAS VLSM LANs)
+! ============================================================================
+hostname R2_Core
+!
+no ip domain-lookup
+!
+! --- DHCP Excluded Addresses (Gateways & Servers) ---
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.10.65 192.168.10.74
+!
+! --- DHCP Pool: Main Campus Admin LAN (/26) ---
+ip dhcp pool ADMIN_LAN
+ network 192.168.10.0 255.255.255.192
+ default-router 192.168.10.1
+ dns-server 192.168.10.98
+ domain-name campus.edu
+!
+! --- DHCP Pool: Main Campus Student LAN (/27) ---
+ip dhcp pool STUDENT_LAN
+ network 192.168.10.64 255.255.255.224
+ default-router 192.168.10.65
+ dns-server 192.168.10.98
+ domain-name campus.edu
+!
+! --- Core Backbone Link to R1_Edge (OSPF Area 0) ---
+interface GigabitEthernet0/0
+ description Link to R1_Edge (OSPF Area 0)
+ ip address 172.16.0.2 255.255.255.252
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- Core Backbone Link to R3_Core (OSPF Area 0) ---
+interface GigabitEthernet0/1
+ description Link to R3_Core (OSPF Area 0)
+ ip address 172.16.0.5 255.255.255.252
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- Main Campus Trunk (Router-on-a-Stick for VLSM Subnets) ---
+interface GigabitEthernet0/2
+ description Trunk to Main Campus Switch (SW_Main_Campus)
+ no ip address
+ duplex auto
+ speed auto
+ no shutdown
+!
+interface GigabitEthernet0/2.10
+ description VLAN 10 - Admin LAN (/26)
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.192
+!
+interface GigabitEthernet0/2.20
+ description VLAN 20 - Student LAN (/27)
+ encapsulation dot1Q 20
+ ip address 192.168.10.65 255.255.255.224
+!
+interface GigabitEthernet0/2.30
+ description VLAN 30 - Server Farm LAN (/28)
+ encapsulation dot1Q 30
+ ip address 192.168.10.97 255.255.255.240
+!
+! --- Branch 2 WAN Link to R5_RIPv2 (RIPv2) ---
+interface Serial0/0/0
+ description WAN Link to R5_RIPv2 (RIPv2)
+ ip address 172.16.0.17 255.255.255.252
+ clock rate 64000
+ no shutdown
+!
+! --- OSPF Process 1 (Area 0) with Mutual Redistribution from RIPv2 ---
+router ospf 1
+ router-id 2.2.2.2
+ passive-interface GigabitEthernet0/2.10
+ passive-interface GigabitEthernet0/2.20
+ passive-interface GigabitEthernet0/2.30
+ network 172.16.0.0 0.0.0.3 area 0
+ network 172.16.0.4 0.0.0.3 area 0
+ network 192.168.10.0 0.0.0.63 area 0
+ network 192.168.10.64 0.0.0.31 area 0
+ network 192.168.10.96 0.0.0.15 area 0
+ redistribute rip subnets
+!
+! --- RIPv2 with Mutual Redistribution from OSPF & Default Originate ---
+router rip
+ version 2
+ no auto-summary
+ network 172.16.0.0
+ redistribute ospf 1 metric 2
+ default-information originate
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ transport input none
+!
+end

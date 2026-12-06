@@ -1,0 +1,35 @@
+! ============================================================================
+! Router: R6_RIPv1 (Cisco 2911 + HWIC-2T)
+! Role:   Branch 3 Legacy Router (RIPv1 Classful /24)
+! ============================================================================
+hostname R6_RIPv1
+!
+no ip domain-lookup
+!
+! --- Branch 3 LAN (Classful /24 for RIPv1) ---
+interface GigabitEthernet0/0
+ description Branch 3 Legacy LAN (RIPv1)
+ ip address 192.168.100.1 255.255.255.0
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- WAN Link to R3_Core ---
+interface Serial0/0/0
+ description WAN Link to R3_Core (RIPv1)
+ ip address 192.168.101.2 255.255.255.0
+ no shutdown
+!
+! --- Legacy RIPv1 ---
+router rip
+ version 1
+ passive-interface GigabitEthernet0/0
+ network 192.168.100.0
+ network 192.168.101.0
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ transport input none
+!
+end

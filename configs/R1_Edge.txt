@@ -1,0 +1,77 @@
+! ============================================================================
+! Router: R1_Edge (Cisco 2911 + HWIC-2T)
+! Role:   Enterprise Edge Router (OSPF Area 0 <-> EIGRP AS 100, NAT/PAT, Static Default)
+! ============================================================================
+hostname R1_Edge
+!
+no ip domain-lookup
+!
+! --- Core Backbone Link to R2_Core (OSPF Area 0) ---
+interface GigabitEthernet0/0
+ description Link to R2_Core (OSPF Area 0)
+ ip address 172.16.0.1 255.255.255.252
+ ip nat inside
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- Core Backbone Link to R3_Core (OSPF Area 0) ---
+interface GigabitEthernet0/1
+ description Link to R3_Core (OSPF Area 0)
+ ip address 172.16.0.10 255.255.255.252
+ ip nat inside
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- External Link to ISP_Router (NAT Outside) ---
+interface GigabitEthernet0/2
+ description Link to ISP_Router (Public Internet)
+ ip address 203.0.113.1 255.255.255.252
+ ip nat outside
+ duplex auto
+ speed auto
+ no shutdown
+!
+! --- Branch 1 WAN Link to R4_EIGRP (EIGRP AS 100) ---
+interface Serial0/0/0
+ description WAN Link to R4_EIGRP (EIGRP AS 100)
+ ip address 172.16.0.13 255.255.255.252
+ ip nat inside
+ clock rate 64000
+ no shutdown
+!
+! --- Static Default Route to ISP ---
+ip route 0.0.0.0 0.0.0.0 203.0.113.2
+!
+! --- OSPF Process 1 (Area 0) with Mutual Redistribution & Default Originate ---
+router ospf 1
+ router-id 1.1.1.1
+ network 172.16.0.0 0.0.0.3 area 0
+ network 172.16.0.8 0.0.0.3 area 0
+ redistribute eigrp 100 subnets
+ default-information originate
+!
+! --- EIGRP AS 100 with Mutual Redistribution from OSPF & Static Default ---
+router eigrp 100
+ no auto-summary
+ network 172.16.0.12 0.0.0.3
+ redistribute ospf 1 metric 1544 2000 255 1 1500
+ redistribute static metric 1544 2000 255 1 1500
+!
+! --- NAT Configuration: PAT (Overload) + Static NAT for Web Server ---
+access-list 10 deny   host 192.168.10.99
+access-list 10 permit 192.168.10.0 0.0.0.255
+access-list 10 permit 192.168.20.0 0.0.0.127
+access-list 10 permit 192.168.30.0 0.0.0.63
+access-list 10 permit 192.168.100.0 0.0.0.255
+!
+ip nat inside source list 10 interface GigabitEthernet0/2 overload
+ip nat inside source static 192.168.10.99 203.0.113.10
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ transport input none
+!
+end
