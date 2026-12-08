@@ -29,36 +29,41 @@ flowchart TB
 
     ISP_R -- "203.0.113.0/30<br/>Static + NAT Outside" --- R1["R1_Edge<br/>(OSPF <-> EIGRP, NAT/PAT)"]
 
-    subgraph Core["OSPF Area 0 Core Backbone (Process 1)"]
-        R1 -- "172.16.0.0/30" --- R2["R2_Core<br/>(OSPF <-> RIPv2, DHCP)"]
-        R2 -- "172.16.0.4/30" --- R3["R3_Core<br/>(OSPF <-> RIPv1)"]
-        R3 -- "172.16.0.8/30" --- R1
+    subgraph Core["OSPF Area 0 Core Backbone (Process 1 + MD5 Auth)"]
+        R1 -- "172.16.0.0/30 (MD5)" --- R2["R2_Core<br/>(OSPF <-> RIPv2, DHCP)"]
+        R2 -- "172.16.0.4/30 (MD5)" --- R3["R3_Core<br/>(OSPF <-> RIPv1)"]
+        R3 -- "172.16.0.8/30 (MD5)" --- R1
     end
 
-    subgraph Branch1["Branch 1 — EIGRP AS 100"]
-        R1 -- "172.16.0.12/30<br/>Serial0/0/0" --- R4["R4_EIGRP"]
+    subgraph Branch1["Branch 1 — EIGRP AS 100 (DHCP)"]
+        R1 -- "172.16.0.12/30<br/>Serial0/0/0" --- R4["R4_EIGRP (DHCP)"]
         R4 --- SW1["SW_Branch1"]
-        SW1 --- PC_EIGRP["PC_EIGRP<br/>192.168.20.10/25"]
+        SW1 --- PC_EIGRP["PC_EIGRP<br/>DHCP: 192.168.20.11/25"]
+        SW1 --- PC_EIGRP2["PC_EIGRP_2<br/>DHCP: 192.168.20.13/25"]
     end
 
     subgraph MainCampus["Main Campus (VLSM 192.168.10.0/24)"]
         R2 == "802.1Q Trunk<br/>Gi0/2.10/.20/.30" ==> SW_Main["SW_Main_Campus"]
-        SW_Main --- AdminPC["PC_Admin_1 (VLAN 10)<br/>DHCP: 192.168.10.0/26"]
-        SW_Main --- StudentPC["PC_Student_1 (VLAN 20)<br/>DHCP: 192.168.10.64/27"]
+        SW_Main --- AdminPC1["PC_Admin_1 (VLAN 10)<br/>DHCP: 192.168.10.11/26"]
+        SW_Main --- AdminPC2["PC_Admin_2 (VLAN 10)<br/>DHCP: 192.168.10.12/26"]
+        SW_Main --- StudentPC1["PC_Student_1 (VLAN 20)<br/>DHCP: 192.168.10.75/27"]
+        SW_Main --- StudentPC2["PC_Student_2 (VLAN 20)<br/>DHCP: 192.168.10.77/27"]
         SW_Main --- DNSSrv["DNS_Server (VLAN 30)<br/>192.168.10.98/28"]
         SW_Main --- WebSrv["Web_Server (VLAN 30)<br/>192.168.10.99/28<br/>Static NAT: 203.0.113.10"]
     end
 
-    subgraph Branch2["Branch 2 — RIPv2"]
-        R2 -- "172.16.0.16/30<br/>Serial0/0/0" --- R5["R5_RIPv2"]
+    subgraph Branch2["Branch 2 — RIPv2 (DHCP)"]
+        R2 -- "172.16.0.16/30<br/>Serial0/0/0" --- R5["R5_RIPv2 (DHCP)"]
         R5 --- SW2["SW_Branch2"]
-        SW2 --- PC_RIP2["PC_RIPv2<br/>192.168.30.10/26"]
+        SW2 --- PC_RIP2["PC_RIPv2<br/>DHCP: 192.168.30.12/26"]
+        SW2 --- PC_RIP2_2["PC_RIPv2_2<br/>DHCP: 192.168.30.13/26"]
     end
 
     subgraph Branch3["Branch 3 — Legacy RIPv1"]
         R3 -- "192.168.101.0/24<br/>Serial0/0/0" --- R6["R6_RIPv1"]
         R6 --- SW3["SW_Branch3"]
         SW3 --- PC_RIP1["PC_RIPv1<br/>192.168.100.10/24"]
+        SW3 --- PC_RIP1_2["PC_RIPv1_2<br/>192.168.100.11/24"]
     end
 ```
 
@@ -71,10 +76,14 @@ On **`SW_Main_Campus` (Cisco Catalyst 2960)**, VLAN segmentation isolates Main C
 | Switch Port | Mode | VLAN | Connected Device |
 | :--- | :---: | :---: | :--- |
 | `Gi0/1` | Trunk (802.1Q) | 10, 20, 30 | `R2_Core` (`Gi0/2`) |
-| `Fa0/1` | Access | VLAN 10 (`ADMIN`) | `PC_Admin_1` |
-| `Fa0/2` | Access | VLAN 20 (`STUDENT`) | `PC_Student_1` |
+| `Fa0/1` | Access | VLAN 10 (`ADMIN`) | `PC_Admin_1` (DHCP) |
+| `Fa0/2` | Access | VLAN 20 (`STUDENT`) | `PC_Student_1` (DHCP) |
 | `Fa0/3` | Access | VLAN 30 (`SERVERS`) | `DNS_Server` (`192.168.10.98`) |
 | `Fa0/4` | Access | VLAN 30 (`SERVERS`) | `Web_Server` (`192.168.10.99`) |
+| `Fa0/5` | Access | VLAN 10 (`ADMIN`) | `PC_Admin_2` (DHCP) |
+| `Fa0/6` | Access | VLAN 20 (`STUDENT`) | `PC_Student_2` (DHCP) |
+
+On each branch access switch (`SW_Branch1`, `SW_Branch2`, `SW_Branch3`), `Gi0/1` connects to the branch router (`Gi0/0`), while `Fa0/1` and `Fa0/2` connect the primary and secondary branch PCs (`PC_EIGRP` & `PC_EIGRP_2`, `PC_RIPv2` & `PC_RIPv2_2`, `PC_RIPv1` & `PC_RIPv1_2`).
 
 ---
 
@@ -104,7 +113,7 @@ This topology integrates **all five routing paradigms** with single-point domain
 
 | Protocol / Method | Scope | Routers Participating | Key Configuration Rationale |
 | :--- | :--- | :--- | :--- |
-| **OSPF (Process 1, Area 0)** | Core Ring + Main Campus LANs | `R1_Edge`, `R2_Core`, `R3_Core` | Fast convergence, loop-free SPF over redundant core ring; passive-interface on Main Campus VLAN subinterfaces. |
+| **OSPF (Process 1, Area 0)** | Core Ring + Main Campus LANs | `R1_Edge`, `R2_Core`, `R3_Core` | Explicit `router-id` (`1.1.1.1` / `2.2.2.2` / `3.3.3.3`), `passive-interface` on LAN/non-OSPF interfaces, and Area 0 MD5 authentication across core links. |
 | **EIGRP (AS 100)** | Branch 1 | `R1_Edge`, `R4_EIGRP` | `no auto-summary` supports VLSM (`192.168.20.0/25` and `172.16.0.12/30`); passive LAN interface. |
 | **RIPv2** | Branch 2 | `R2_Core`, `R5_RIPv2` | `version 2` + `no auto-summary` carries subnet masks for VLSM (`192.168.30.0/26` and `172.16.0.16/30`). |
 | **RIPv1** | Branch 3 (Legacy) | `R3_Core`, `R6_RIPv1` | `version 1` with contiguous classful `/24` networks (`192.168.100.0/24`, `192.168.101.0/24`). |
@@ -123,23 +132,38 @@ This topology integrates **all five routing paradigms** with single-point domain
    - **OSPF → RIPv1:** Because RIPv1 cannot carry VLSM masks (such as `/26`, `/27`, `/28`, `/30`) across different major networks, `R3_Core` configures `default-information originate` under `router rip` alongside `redistribute ospf 1 metric 2`. Consequently, `R6_RIPv1` installs `R* 0.0.0.0/0` via `192.168.101.1`, giving Branch 3 full reachability to every VLSM campus subnet and the Internet without classful mask conflicts.
 4. **Loop Prevention:** Each external routing domain connects to the OSPF backbone at exactly one Autonomous System Boundary Router (ASBR), eliminating multi-point redistribution feedback loops. Administrative Distances (`EIGRP Internal 90 < OSPF 110 < RIP 120 < EIGRP External 170`) ensure optimal path selection.
 
+### 4.2 OSPF Core Hardening (`R1_Edge`, `R2_Core`, `R3_Core`)
+
+To secure and stabilize the OSPF Area 0 core backbone:
+- **Explicit Router IDs:** `router-id 1.1.1.1` (`R1_Edge`), `router-id 2.2.2.2` (`R2_Core`), and `router-id 3.3.3.3` (`R3_Core`).
+- **Passive Interfaces:** `passive-interface` configured on all LAN/stub and non-OSPF WAN interfaces (`Gi0/2` and `Se0/0/0` on `R1_Edge`; `Gi0/2.10`, `Gi0/2.20`, `Gi0/2.30`, and `Se0/0/0` on `R2_Core`; `Se0/0/0` on `R3_Core`) to suppress unnecessary OSPF Hellos.
+- **OSPF MD5 Authentication:** `area 0 authentication message-digest` under `router ospf 1` paired with `ip ospf authentication message-digest` and `ip ospf message-digest-key 1 md5 Cse314OspfKey` on all six core ring interfaces (`Gi0/0` and `Gi0/1` on `R1_Edge`, `R2_Core`, `R3_Core`).
+
 ---
 
 ## 5. DHCP, DNS & NAT Configuration
 
-### 5.1 Router-Based DHCP (`R2_Core`)
+### 5.1 Router-Based DHCP (`R2_Core`, `R4_EIGRP`, `R5_RIPv2`)
 
-`R2_Core` acts as the centralized DHCP server for Main Campus VLANs 10 and 20:
-- **Exclusions:** `192.168.10.1 – 192.168.10.10` (Admin gateway & reserved devices) and `192.168.10.65 – 192.168.10.74` (Student gateway & reserved devices).
-- **Pool `ADMIN_LAN`:** Network `192.168.10.0 255.255.255.192`, `default-router 192.168.10.1`, `dns-server 192.168.10.98`, `domain-name campus.edu`.
-- **Pool `STUDENT_LAN`:** Network `192.168.10.64 255.255.255.224`, `default-router 192.168.10.65`, `dns-server 192.168.10.98`, `domain-name campus.edu`.
+1. **`R2_Core` (Main Campus VLANs 10 & 20):**
+   - **Exclusions:** `192.168.10.1 – 192.168.10.10` (Admin gateway & reserved devices) and `192.168.10.65 – 192.168.10.74` (Student gateway & reserved devices).
+   - **Pool `ADMIN_LAN`:** Network `192.168.10.0 255.255.255.192`, `default-router 192.168.10.1`, `dns-server 192.168.10.98`, `domain-name campus.edu`.
+   - **Pool `STUDENT_LAN`:** Network `192.168.10.64 255.255.255.224`, `default-router 192.168.10.65`, `dns-server 192.168.10.98`, `domain-name campus.edu`.
+2. **`R4_EIGRP` (Branch 1 — EIGRP AS 100):**
+   - **Exclusions:** `192.168.20.1 – 192.168.20.10` (Branch 1 gateway & reserved range).
+   - **Pool `BRANCH1_EIGRP`:** Network `192.168.20.0 255.255.255.128`, `default-router 192.168.20.1`, `dns-server 192.168.10.98`, `domain-name campus.edu`.
+3. **`R5_RIPv2` (Branch 2 — RIPv2):**
+   - **Exclusions:** `192.168.30.1 – 192.168.30.10` (Branch 2 gateway & reserved range).
+   - **Pool `BRANCH2_RIPV2`:** Network `192.168.30.0 255.255.255.192`, `default-router 192.168.30.1`, `dns-server 192.168.10.98`, `domain-name campus.edu`.
 
 ### 5.2 DNS & HTTP Web Server (Server Farm)
 
 - **`DNS_Server` (`192.168.10.98/28`):** DNS service enabled with A-records:
   - `www.campus.edu` → `192.168.10.99`
+  - `portal.campus.edu` → `192.168.10.99`
+  - `admin.campus.edu` → `192.168.10.99`
   - `dns.campus.edu` → `192.168.10.98`
-- **`Web_Server` (`192.168.10.99/28`):** HTTP service enabled serving the University Campus Portal page.
+- **`Web_Server` (`192.168.10.99/28`):** HTTP service enabled serving a custom `index.html` page titled **"CSE314 Multi-Campus Enterprise Network - Live Server"**.
 
 ### 5.3 NAT: PAT (Overload) & Static NAT (`R1_Edge`)
 
@@ -160,39 +184,72 @@ This topology integrates **all five routing paradigms** with single-point domain
 
 > [!NOTE]
 > **Execution Status:** `Verified Live in Cisco Packet Tracer`  
-> The full 7-router, 5-switch, 9-host topology was built, wired, configured, and verified live in Cisco Packet Tracer and saved to [MultiCampus_Enterprise_Network.pkt](file:///C:/Users/USER/CSE314-Network-Project/topology/MultiCampus_Enterprise_Network.pkt). All 6 OSPF adjacencies reached `FULL`, zero routing convergence gaps were reported, and all tests **T1–T6** passed.
+> The upgraded 7-router, 5-switch, 14-host topology (including 5 new PCs, Branch 1/2 DHCP, OSPF MD5 hardening, and custom DNS/Web services) was verified live in Cisco Packet Tracer and saved to [MultiCampus_Enterprise_Network.pkt](file:///C:/Users/USER/CSE314-Network-Project/topology/MultiCampus_Enterprise_Network.pkt). All 6 OSPF MD5-authenticated adjacencies reached `FULL`, zero routing convergence gaps were reported, and all tests **T1–T6** passed.
 
 ### 6.1 Verification Checklist Summary
 
 | Test ID | Verification Target | Command / Action | Observed Result | Status |
 | :---: | :--- | :--- | :--- | :---: |
-| **T1** | DHCP Assignment on Main Campus PCs | Set `PC_Admin_1` & `PC_Student_1` to DHCP; ran `ipconfig /all` and `show ip dhcp binding` on `R2_Core`. | `PC_Admin_1` leased `192.168.10.12/26` (GW `192.168.10.1`, DNS `192.168.10.98`); `PC_Student_1` leased `192.168.10.75/27` (GW `192.168.10.65`, DNS `192.168.10.98`). | **PASS** |
-| **T2** | OSPF / EIGRP / RIPv2 / RIPv1 Convergence | Ran `show ip route` on `R1_Edge`, `R2_Core`, `R3_Core`, `R4_EIGRP`, `R5_RIPv2`, `R6_RIPv1`, and `ISP_Router`. | All OSPF adjacencies `FULL`; zero convergence gaps. Every router installs `O`, `O E2`, `D`, `D EX`, `R`, `S`, and default `0.0.0.0/0` routes as designed. | **PASS** |
-| **T3** | End-to-End Cross-Protocol Ping | Pinged from `PC_EIGRP` (`192.168.20.10`) to `PC_RIPv2` (`192.168.30.10`), `PC_RIPv1` (`192.168.100.10`), and `PC_Admin_1` (`192.168.10.12`), and vice versa. | `0%` packet loss (4/4 replies after initial ARP) across all campus and branch PCs. | **PASS** |
-| **T4** | Internal DNS Resolution & HTTP | On `PC_EIGRP` and `PC_Student_1`: ran `nslookup www.campus.edu` and browsed `http://www.campus.edu`. | Resolved `www.campus.edu` → `192.168.10.99` via `DNS_Server` (`192.168.10.98`) and loaded the University Campus Portal page (`197` bytes HTML). | **PASS** |
-| **T5** | PAT Overload to Internet (`8.8.8.8`) | Pinged `8.8.8.8` from `PC_Admin_1`, `PC_Student_1`, `PC_EIGRP`, `PC_RIPv2`, and `PC_RIPv1`; ran `show ip nat translations` on `R1_Edge`. | 4/4 ICMP replies (`0%` loss) from every internal host; `R1_Edge` displays PAT translations on `203.0.113.1:<port>` alongside static `203.0.113.10 <-> 192.168.10.99`. | **PASS** |
-| **T6** | Static NAT from Internet | From `Internet_PC` (`198.51.100.10`), pinged `203.0.113.10` and browsed `http://203.0.113.10`. | 4/4 ICMP replies (`0%` loss) and successful HTTP load of `Web_Server` (`192.168.10.99`) translated by `R1_Edge` (`tcp 203.0.113.10:80 <-> 192.168.10.99:80`). | **PASS** |
+| **T1** | Router-Based DHCP (Main Campus, Branch 1, Branch 2) | Set `PC_Admin_1/2`, `PC_Student_1/2`, `PC_EIGRP/2`, `PC_RIPv2/2` to DHCP; verified `ipconfig /all` and `show ip dhcp binding` on `R2_Core`, `R4_EIGRP`, `R5_RIPv2`. | All 8 DHCP clients leased IPs from their respective pools (`192.168.10.11`, `.12`; `.75`, `.77`; `192.168.20.11`, `.13`; `192.168.30.12`, `.13`) with GW and DNS `192.168.10.98`. | **PASS** |
+| **T2** | OSPF MD5 Hardening & Multi-Protocol Convergence | Checked `show ip ospf interface`, `show ip ospf neighbor`, and `pt_read_routes()` across all 7 routers. | `Message digest authentication enabled` (Key ID 1) on core interfaces; all 6 OSPF neighbors `FULL`; zero convergence gaps. | **PASS** |
+| **T3** | End-to-End Cross-Protocol Ping (All New PCs) | Pinged across EIGRP ↔ RIPv2 ↔ RIPv1 ↔ Main Campus (`PC_EIGRP_2`, `PC_RIPv2_2`, `PC_RIPv1_2`, `PC_Admin_2`, `PC_Student_2`). | `0%` packet loss (4/4 replies after initial ARP) across all cross-protocol pairs. | **PASS** |
+| **T4** | Custom DNS Resolution & Live HTTP Server | Ran `nslookup portal.campus.edu` and `nslookup admin.campus.edu`; opened `http://portal.campus.edu` and `http://admin.campus.edu` from `PC_Student_2` and `PC_Admin_2`. | Both domains resolved to `192.168.10.99` via `192.168.10.98` and rendered `"CSE314 Multi-Campus Enterprise Network - Live Server"` (`349` bytes HTML). | **PASS** |
+| **T5** | PAT Overload to Internet (`8.8.8.8`) | Pinged `8.8.8.8` from all new and branch DHCP PCs (`PC_Admin_2`, `PC_Student_2`, `PC_EIGRP`, `PC_EIGRP_2`, `PC_RIPv2`, `PC_RIPv2_2`, `PC_RIPv1_2`); checked `show ip nat translations` on `R1_Edge`. | 4/4 ICMP replies (`0%` loss) from every internal host; `R1_Edge` shows `37` dynamic extended PAT translations via `203.0.113.1`. | **PASS** |
+| **T6** | Static NAT from Internet | From `Internet_PC` (`198.51.100.10`), pinged `203.0.113.10` and browsed `http://203.0.113.10`. | 4/4 ICMP replies (`0%` loss) and HTTP load of `"CSE314 Multi-Campus Enterprise Network - Live Server"` (`tcp 203.0.113.10:80 <-> 192.168.10.99:80`). | **PASS** |
 
 ---
 
 ### 6.2 Live Verification Outputs
 
-#### T1 — DHCP Bindings & Client Leases (`R2_Core`, `PC_Admin_1`, `PC_Student_1`)
+#### T1 — DHCP Bindings & Client Leases (`R2_Core`, `R4_EIGRP`, `R5_RIPv2`)
 
 ```ios
 R2_Core#show ip dhcp binding
 IP address       Client-ID/              Lease expiration        Type
                  Hardware address
-192.168.10.12    0001.6384.A78C           --                     Automatic
+192.168.10.11    0001.6384.A78C           --                     Automatic
+192.168.10.12    000C.859E.A48D           --                     Automatic
 192.168.10.75    0006.2AC6.88A2           --                     Automatic
+192.168.10.77    0050.0F79.E249           --                     Automatic
+
+R4_EIGRP#show ip dhcp binding
+IP address       Client-ID/              Lease expiration        Type
+                 Hardware address
+192.168.20.11    0001.9618.6D33           --                     Automatic
+192.168.20.13    0000.0CCD.B38E           --                     Automatic
+
+R5_RIPv2#show ip dhcp binding
+IP address       Client-ID/              Lease expiration        Type
+                 Hardware address
+192.168.30.12    00D0.BAA1.9793           --                     Automatic
+192.168.30.13    00D0.BA73.9C08           --                     Automatic
 ```
 
-- **`PC_Admin_1` (`ipconfig /all`):** IPv4 `192.168.10.12`, Mask `255.255.255.192`, Default Gateway `192.168.10.1`, DHCP Server `192.168.10.1`, DNS Server `192.168.10.98`, DNS Suffix `campus.edu`.
-- **`PC_Student_1` (`ipconfig /all`):** IPv4 `192.168.10.75`, Mask `255.255.255.224`, Default Gateway `192.168.10.65`, DHCP Server `192.168.10.65`, DNS Server `192.168.10.98`, DNS Suffix `campus.edu`.
+- **`PC_Admin_2` (`ipconfig /all`):** IPv4 `192.168.10.12`, Mask `255.255.255.192`, GW `192.168.10.1`, DHCP `192.168.10.1`, DNS `192.168.10.98`, Suffix `campus.edu`.
+- **`PC_Student_2` (`ipconfig /all`):** IPv4 `192.168.10.77`, Mask `255.255.255.224`, GW `192.168.10.65`, DHCP `192.168.10.65`, DNS `192.168.10.98`, Suffix `campus.edu`.
+- **`PC_EIGRP` / `PC_EIGRP_2` (`ipconfig /all`):** IPv4 `192.168.20.11` / `192.168.20.13`, Mask `255.255.255.128`, GW `192.168.20.1`, DHCP `192.168.20.1`, DNS `192.168.10.98`, Suffix `campus.edu`.
+- **`PC_RIPv2` / `PC_RIPv2_2` (`ipconfig /all`):** IPv4 `192.168.30.12` / `192.168.30.13`, Mask `255.255.255.192`, GW `192.168.30.1`, DHCP `192.168.30.1`, DNS `192.168.10.98`, Suffix `campus.edu`.
+- **`PC_RIPv1_2` (Static):** IPv4 `192.168.100.11`, Mask `255.255.255.0`, GW `192.168.100.1`, DNS `192.168.10.98`.
 
-#### T2 — Routing Table Verification (`show ip route`)
+#### T2 — OSPF Hardening & Routing Table Verification
 
-All three OSPF core routers (`R1_Edge` `1.1.1.1`, `R2_Core` `2.2.2.2`, `R3_Core` `3.3.3.3`) established `FULL` adjacencies on all core links.
+All three OSPF core routers (`R1_Edge` `1.1.1.1`, `R2_Core` `2.2.2.2`, `R3_Core` `3.3.3.3`) established `FULL` adjacencies using MD5 authentication (`Youngest key id is 1`):
+
+```ios
+R1_Edge#show ip ospf interface GigabitEthernet0/0
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 172.16.0.1/30, Area 0
+  Process ID 1, Router ID 1.1.1.1, Network Type BROADCAST, Cost: 1
+...
+  Adjacent with neighbor 2.2.2.2  (Designated Router)
+  Message digest authentication enabled
+    Youngest key id is 1
+
+R1_Edge#show ip ospf neighbor
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+2.2.2.2           1   FULL/DR         00:00:34    172.16.0.2      GigabitEthernet0/0
+3.3.3.3           1   FULL/DR         00:00:34    172.16.0.9      GigabitEthernet0/1
+```
 
 ```ios
 R1_Edge#show ip route
@@ -369,64 +426,67 @@ S       203.0.113.8/29 [1/0] via 203.0.113.1
 
 | Source Host | Destination Host (IP) | Protocol Path | Result |
 | :--- | :--- | :--- | :---: |
-| `PC_EIGRP` (`192.168.20.10`) | `PC_RIPv2` (`192.168.30.10`) | EIGRP → OSPF → RIPv2 | Sent=4, Received=4, Lost=0 (`0%` loss, avg 16ms) |
-| `PC_EIGRP` (`192.168.20.10`) | `PC_RIPv1` (`192.168.100.10`) | EIGRP → OSPF → RIPv1 | Sent=4, Received=4, Lost=0 (`0%` loss, avg 19ms) |
-| `PC_EIGRP` (`192.168.20.10`) | `PC_Admin_1` (`192.168.10.12`) | EIGRP → OSPF (ROAS VLAN 10) | Sent=4, Received=4, Lost=0 (`0%` loss, avg 5ms) |
-| `PC_RIPv1` (`192.168.100.10`) | `PC_EIGRP` (`192.168.20.10`) | RIPv1 → OSPF → EIGRP | Sent=4, Received=4, Lost=0 (`0%` loss, avg 8ms) |
-| `PC_Admin_1` (`192.168.10.12`) | `PC_RIPv2` (`192.168.30.10`) | OSPF → RIPv2 | Sent=4, Received=4, Lost=0 (`0%` loss, avg 3ms) |
+| `PC_EIGRP_2` (`192.168.20.13`) | `PC_RIPv2_2` (`192.168.30.13`) | EIGRP → OSPF → RIPv2 | Sent=4, Received=4, Lost=0 (`0%` loss) |
+| `PC_EIGRP_2` (`192.168.20.13`) | `PC_RIPv1_2` (`192.168.100.11`) | EIGRP → OSPF → RIPv1 | Sent=4, Received=4, Lost=0 (`0%` loss) |
+| `PC_RIPv2_2` (`192.168.30.13`) | `PC_Admin_2` (`192.168.10.12`) | RIPv2 → OSPF (ROAS VLAN 10) | Sent=4, Received=4, Lost=0 (`0%` loss) |
+| `PC_RIPv1_2` (`192.168.100.11`) | `PC_Student_2` (`192.168.10.77`) | RIPv1 → OSPF (ROAS VLAN 20) | Sent=4, Received=4, Lost=0 (`0%` loss) |
+| `PC_Admin_2` (`192.168.10.12`) | `PC_EIGRP_2` (`192.168.20.13`) | OSPF → EIGRP | Sent=4, Received=4, Lost=0 (`0%` loss) |
+| `PC_RIPv1_2` (`192.168.100.11`) | `PC_RIPv2_2` (`192.168.30.13`) | RIPv1 → OSPF → RIPv2 | Sent=4, Received=4, Lost=0 (`0%` loss) |
 
-#### T4 — DNS & HTTP Service Verification (`PC_EIGRP`, `PC_Student_1`)
+#### T4 — DNS & HTTP Service Verification (`PC_EIGRP_2`, `PC_RIPv2_2`, `PC_Student_2`, `PC_Admin_2`)
 
 ```text
-PC_Student_1> nslookup www.campus.edu
+PC_EIGRP_2> nslookup portal.campus.edu
 Server: [192.168.10.98]
 Address:  192.168.10.98
 
 Non-authoritative answer:
-Name:   www.campus.edu
+Name:   portal.campus.edu
+Address:   192.168.10.99
+
+PC_EIGRP_2> nslookup admin.campus.edu
+Server: [192.168.10.98]
+Address:  192.168.10.98
+
+Non-authoritative answer:
+Name:   admin.campus.edu
 Address:   192.168.10.99
 ```
 
-- `PC_EIGRP` (`nslookup www.campus.edu`): Resolved `www.campus.edu` → `192.168.10.99` via `192.168.10.98`.
-- `PC_EIGRP` & `PC_Student_1` (`http://www.campus.edu`): Rendered `University Campus Portal — Welcome to www.campus.edu (Server Farm 192.168.10.99 / Static NAT 203.0.113.10)` (`197` bytes HTML).
+- `PC_RIPv2_2` (`nslookup portal.campus.edu`): Resolved `portal.campus.edu` → `192.168.10.99` via `192.168.10.98`.
+- `PC_Student_2` (`http://portal.campus.edu`) & `PC_Admin_2` (`http://admin.campus.edu`): Rendered `CSE314 Multi-Campus Enterprise Network - Live Server` (`349` bytes HTML).
 
 #### T5 & T6 — PAT Overload (`8.8.8.8`) & Static NAT (`203.0.113.10`)
 
 - **PAT Overload Pings to `8.8.8.8`:**
-  - `PC_Admin_1` (`192.168.10.12`): Sent=4, Received=4, Lost=0 (`0%` loss, avg 5ms)
-  - `PC_Student_1` (`192.168.10.75`): Sent=4, Received=4, Lost=0 (`0%` loss, avg 12ms)
-  - `PC_EIGRP` (`192.168.20.10`): Sent=4, Received=4, Lost=0 (`0%` loss, avg 11ms)
-  - `PC_RIPv2` (`192.168.30.10`): Sent=4, Received=4, Lost=0 (`0%` loss, avg 15ms)
-  - `PC_RIPv1` (`192.168.100.10`): Sent=4, Received=4, Lost=0 (`0%` loss, avg 19ms)
+  - `PC_Admin_2` (`192.168.10.12`): Sent=4, Received=4, Lost=0 (`0%` loss)
+  - `PC_Student_2` (`192.168.10.77`): Sent=4, Received=4, Lost=0 (`0%` loss)
+  - `PC_EIGRP` (`192.168.20.11`) & `PC_EIGRP_2` (`192.168.20.13`): Sent=4, Received=4, Lost=0 (`0%` loss)
+  - `PC_RIPv2` (`192.168.30.12`) & `PC_RIPv2_2` (`192.168.30.13`): Sent=4, Received=4, Lost=0 (`0%` loss)
+  - `PC_RIPv1_2` (`192.168.100.11`): Sent=4, Received=4, Lost=0 (`0%` loss)
 - **Static NAT from `Internet_PC` (`198.51.100.10`):**
-  - `ping 203.0.113.10`: Sent=4, Received=4, Lost=0 (`0%` loss, avg 6ms)
-  - Web Browser `http://203.0.113.10`: Rendered `University Campus Portal — Welcome to www.campus.edu (Server Farm 192.168.10.99 / Static NAT 203.0.113.10)` (`197` bytes HTML)
+  - `ping 203.0.113.10`: Sent=4, Received=4, Lost=0 (`0%` loss)
+  - Web Browser `http://203.0.113.10`: Rendered `CSE314 Multi-Campus Enterprise Network - Live Server` (`349` bytes HTML)
 
 ```ios
 R1_Edge#show ip nat translations
 Pro  Inside global     Inside local       Outside local      Outside global
-icmp 203.0.113.1:1024  192.168.100.10:5   8.8.8.8:5          8.8.8.8:1024
-icmp 203.0.113.1:1025  192.168.100.10:6   8.8.8.8:6          8.8.8.8:1025
-icmp 203.0.113.1:1026  192.168.100.10:7   8.8.8.8:7          8.8.8.8:1026
-icmp 203.0.113.1:1027  192.168.100.10:8   8.8.8.8:8          8.8.8.8:1027
-icmp 203.0.113.1:1028  192.168.10.75:1    8.8.8.8:1          8.8.8.8:1028
-icmp 203.0.113.1:1029  192.168.10.75:2    8.8.8.8:2          8.8.8.8:1029
-icmp 203.0.113.1:1030  192.168.10.75:3    8.8.8.8:3          8.8.8.8:1030
-icmp 203.0.113.1:1031  192.168.10.75:4    8.8.8.8:4          8.8.8.8:1031
-icmp 203.0.113.1:5     192.168.10.12:5    8.8.8.8:5          8.8.8.8:5
-...
-icmp 203.0.113.1:25    192.168.20.10:25   8.8.8.8:25         8.8.8.8:25
-...
-icmp 203.0.113.1:1     192.168.30.10:1    8.8.8.8:1          8.8.8.8:1
+icmp 203.0.113.1:1024  192.168.10.12:9    8.8.8.8:9          8.8.8.8:1024
+icmp 203.0.113.1:1028  192.168.20.11:1    8.8.8.8:1          8.8.8.8:1028
+icmp 203.0.113.1:1032  192.168.30.12:1    8.8.8.8:1          8.8.8.8:1032
+icmp 203.0.113.1:10    192.168.30.13:10   8.8.8.8:10         8.8.8.8:10
+icmp 203.0.113.1:13    192.168.100.11:13  8.8.8.8:13         8.8.8.8:13
+icmp 203.0.113.1:17    192.168.20.13:17   8.8.8.8:17         8.8.8.8:17
+icmp 203.0.113.1:1     192.168.10.77:1    8.8.8.8:1          8.8.8.8:1
 ...
 icmp 203.0.113.10:1    192.168.10.99:1    198.51.100.10:1    198.51.100.10:1
 ---  203.0.113.10      192.168.10.99      ---                ---
 tcp 203.0.113.10:80    192.168.10.99:80   198.51.100.10:1025 198.51.100.10:1025
 
 R1_Edge#show ip nat statistics
-Total translations: 30 (1 static, 29 dynamic, 29 extended)
+Total translations: 38 (1 static, 37 dynamic, 37 extended)
 Outside Interfaces: GigabitEthernet0/2
 Inside Interfaces: GigabitEthernet0/0 , GigabitEthernet0/1 , Serial0/0/0
-Hits: 33  Misses: 29
+Hits: 42  Misses: 37
 Expired translations: 0
 ```

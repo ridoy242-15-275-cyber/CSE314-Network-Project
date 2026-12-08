@@ -1,10 +1,19 @@
 ! ============================================================================
 ! Router: R5_RIPv2 (Cisco 2911 + HWIC-2T)
-! Role:   Branch 2 Router (RIPv2)
+! Role:   Branch 2 Router & DHCP Server (RIPv2)
 ! ============================================================================
 hostname R5_RIPv2
 !
 no ip domain-lookup
+!
+! --- DHCP Excluded Addresses & Pool: Branch 2 RIPv2 LAN (/26) ---
+ip dhcp excluded-address 192.168.30.1 192.168.30.10
+!
+ip dhcp pool BRANCH2_RIPV2
+ network 192.168.30.0 255.255.255.192
+ default-router 192.168.30.1
+ dns-server 192.168.10.98
+ domain-name campus.edu
 !
 ! --- Branch 2 LAN (RIPv2 VLSM /26) ---
 interface GigabitEthernet0/0

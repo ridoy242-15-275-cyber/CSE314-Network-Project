@@ -47,23 +47,23 @@ To maximize address efficiency under `R2_Core`, the `192.168.10.0/24` block (256
 
 | Router | Interface | Connected To | IP Address | Subnet Mask | Role / Protocol |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **`R1_Edge`** | `Gi0/0` | `R2_Core` (`Gi0/0`) | `172.16.0.1` | `255.255.255.252` | OSPF Area 0, `ip nat inside` |
-| **`R1_Edge`** | `Gi0/1` | `R3_Core` (`Gi0/0`) | `172.16.0.10` | `255.255.255.252` | OSPF Area 0, `ip nat inside` |
-| **`R1_Edge`** | `Gi0/2` | `ISP_Router` (`Gi0/0`) | `203.0.113.1` | `255.255.255.252` | Static Default, `ip nat outside`, PAT IP |
-| **`R1_Edge`** | `Se0/0/0` | `R4_EIGRP` (`Se0/0/0`) | `172.16.0.13` | `255.255.255.252` | EIGRP AS 100 (DCE), `ip nat inside` |
-| **`R2_Core`** | `Gi0/0` | `R1_Edge` (`Gi0/0`) | `172.16.0.2` | `255.255.255.252` | OSPF Area 0 |
-| **`R2_Core`** | `Gi0/1` | `R3_Core` (`Gi0/1`) | `172.16.0.5` | `255.255.255.252` | OSPF Area 0 |
+| **`R1_Edge`** | `Gi0/0` | `R2_Core` (`Gi0/0`) | `172.16.0.1` | `255.255.255.252` | OSPF Area 0 (MD5 Auth), `ip nat inside` |
+| **`R1_Edge`** | `Gi0/1` | `R3_Core` (`Gi0/0`) | `172.16.0.10` | `255.255.255.252` | OSPF Area 0 (MD5 Auth), `ip nat inside` |
+| **`R1_Edge`** | `Gi0/2` | `ISP_Router` (`Gi0/0`) | `203.0.113.1` | `255.255.255.252` | Static Default, OSPF Passive, `ip nat outside`, PAT IP |
+| **`R1_Edge`** | `Se0/0/0` | `R4_EIGRP` (`Se0/0/0`) | `172.16.0.13` | `255.255.255.252` | EIGRP AS 100 (DCE), OSPF Passive, `ip nat inside` |
+| **`R2_Core`** | `Gi0/0` | `R1_Edge` (`Gi0/0`) | `172.16.0.2` | `255.255.255.252` | OSPF Area 0 (MD5 Auth) |
+| **`R2_Core`** | `Gi0/1` | `R3_Core` (`Gi0/1`) | `172.16.0.5` | `255.255.255.252` | OSPF Area 0 (MD5 Auth) |
 | **`R2_Core`** | `Gi0/2.10` | `SW_Main_Campus` (VLAN 10) | `192.168.10.1` | `255.255.255.192` | OSPF Area 0 (Passive), DHCP GW |
 | **`R2_Core`** | `Gi0/2.20` | `SW_Main_Campus` (VLAN 20) | `192.168.10.65` | `255.255.255.224` | OSPF Area 0 (Passive), DHCP GW |
 | **`R2_Core`** | `Gi0/2.30` | `SW_Main_Campus` (VLAN 30) | `192.168.10.97` | `255.255.255.240` | OSPF Area 0 (Passive), Server GW |
-| **`R2_Core`** | `Se0/0/0` | `R5_RIPv2` (`Se0/0/0`) | `172.16.0.17` | `255.255.255.252` | RIPv2 (DCE) |
-| **`R3_Core`** | `Gi0/0` | `R1_Edge` (`Gi0/1`) | `172.16.0.9` | `255.255.255.252` | OSPF Area 0 |
-| **`R3_Core`** | `Gi0/1` | `R2_Core` (`Gi0/1`) | `172.16.0.6` | `255.255.255.252` | OSPF Area 0 |
-| **`R3_Core`** | `Se0/0/0` | `R6_RIPv1` (`Se0/0/0`) | `192.168.101.1` | `255.255.255.0` | RIPv1 (DCE) |
+| **`R2_Core`** | `Se0/0/0` | `R5_RIPv2` (`Se0/0/0`) | `172.16.0.17` | `255.255.255.252` | RIPv2 (DCE), OSPF Passive |
+| **`R3_Core`** | `Gi0/0` | `R1_Edge` (`Gi0/1`) | `172.16.0.9` | `255.255.255.252` | OSPF Area 0 (MD5 Auth) |
+| **`R3_Core`** | `Gi0/1` | `R2_Core` (`Gi0/1`) | `172.16.0.6` | `255.255.255.252` | OSPF Area 0 (MD5 Auth) |
+| **`R3_Core`** | `Se0/0/0` | `R6_RIPv1` (`Se0/0/0`) | `192.168.101.1` | `255.255.255.0` | RIPv1 (DCE), OSPF Passive |
 | **`R4_EIGRP`** | `Se0/0/0` | `R1_Edge` (`Se0/0/0`) | `172.16.0.14` | `255.255.255.252` | EIGRP AS 100 |
-| **`R4_EIGRP`** | `Gi0/0` | `SW_Branch1` | `192.168.20.1` | `255.255.255.128` | EIGRP AS 100 (Passive), LAN GW |
+| **`R4_EIGRP`** | `Gi0/0` | `SW_Branch1` | `192.168.20.1` | `255.255.255.128` | EIGRP AS 100 (Passive), Branch 1 DHCP GW |
 | **`R5_RIPv2`** | `Se0/0/0` | `R2_Core` (`Se0/0/0`) | `172.16.0.18` | `255.255.255.252` | RIPv2 |
-| **`R5_RIPv2`** | `Gi0/0` | `SW_Branch2` | `192.168.30.1` | `255.255.255.192` | RIPv2 (Passive), LAN GW |
+| **`R5_RIPv2`** | `Gi0/0` | `SW_Branch2` | `192.168.30.1` | `255.255.255.192` | RIPv2 (Passive), Branch 2 DHCP GW |
 | **`R6_RIPv1`** | `Se0/0/0` | `R3_Core` (`Se0/0/0`) | `192.168.101.2` | `255.255.255.0` | RIPv1 |
 | **`R6_RIPv1`** | `Gi0/0` | `SW_Branch3` | `192.168.100.1` | `255.255.255.0` | RIPv1 (Passive), LAN GW |
 | **`ISP_Router`** | `Gi0/0` | `R1_Edge` (`Gi0/2`) | `203.0.113.2` | `255.255.255.252` | Public Edge Link |
@@ -74,12 +74,17 @@ To maximize address efficiency under `R2_Core`, the `192.168.10.0/24` block (256
 
 | Device | Location | Assignment | IP Address | Subnet Mask | Default Gateway | DNS Server | Notes |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`PC_Admin_1`** | Main Campus (VLAN 10) | **DHCP** | `192.168.10.11` (first leased) | `255.255.255.192` | `192.168.10.1` | `192.168.10.98` | `.1`–`.10` excluded |
-| **`PC_Student_1`** | Main Campus (VLAN 20) | **DHCP** | `192.168.10.75` (first leased) | `255.255.255.224` | `192.168.10.65` | `192.168.10.98` | `.65`–`.74` excluded |
-| **`DNS_Server`** | Server Farm (VLAN 30) | Static | `192.168.10.98` | `255.255.255.240` | `192.168.10.97` | `192.168.10.98` | `A` records: `www.campus.edu`, `dns.campus.edu` |
-| **`Web_Server`** | Server Farm (VLAN 30) | Static | `192.168.10.99` | `255.255.255.240` | `192.168.10.97` | `192.168.10.98` | Static NAT Public IP: `203.0.113.10` |
-| **`PC_EIGRP`** | Branch 1 (`R4_EIGRP`) | Static | `192.168.20.10` | `255.255.255.128` | `192.168.20.1` | `192.168.10.98` | EIGRP AS 100 client |
-| **`PC_RIPv2`** | Branch 2 (`R5_RIPv2`) | Static | `192.168.30.10` | `255.255.255.192` | `192.168.30.1` | `192.168.10.98` | RIPv2 client |
-| **`PC_RIPv1`** | Branch 3 (`R6_RIPv1`) | Static | `192.168.100.10` | `255.255.255.0` | `192.168.100.1` | `192.168.10.98` | Legacy RIPv1 client |
+| **`PC_Admin_1`** | Main Campus (VLAN 10) | **DHCP** | `192.168.10.11` | `255.255.255.192` | `192.168.10.1` | `192.168.10.98` | `R2_Core` pool `ADMIN_LAN` (`.1`–`.10` excluded) |
+| **`PC_Admin_2`** | Main Campus (VLAN 10) | **DHCP** | `192.168.10.12` | `255.255.255.192` | `192.168.10.1` | `192.168.10.98` | `R2_Core` pool `ADMIN_LAN` (`SW_Main_Campus Fa0/5`) |
+| **`PC_Student_1`** | Main Campus (VLAN 20) | **DHCP** | `192.168.10.75` | `255.255.255.224` | `192.168.10.65` | `192.168.10.98` | `R2_Core` pool `STUDENT_LAN` (`.65`–`.74` excluded) |
+| **`PC_Student_2`** | Main Campus (VLAN 20) | **DHCP** | `192.168.10.77` | `255.255.255.224` | `192.168.10.65` | `192.168.10.98` | `R2_Core` pool `STUDENT_LAN` (`SW_Main_Campus Fa0/6`) |
+| **`DNS_Server`** | Server Farm (VLAN 30) | Static | `192.168.10.98` | `255.255.255.240` | `192.168.10.97` | `192.168.10.98` | `A` records: `www.campus.edu`, `portal.campus.edu`, `admin.campus.edu`, `dns.campus.edu` |
+| **`Web_Server`** | Server Farm (VLAN 30) | Static | `192.168.10.99` | `255.255.255.240` | `192.168.10.97` | `192.168.10.98` | Static NAT Public IP: `203.0.113.10`; Live Server HTML |
+| **`PC_EIGRP`** | Branch 1 (`R4_EIGRP`) | **DHCP** | `192.168.20.11` | `255.255.255.128` | `192.168.20.1` | `192.168.10.98` | `R4_EIGRP` pool `BRANCH1_EIGRP` (`.1`–`.10` excluded) |
+| **`PC_EIGRP_2`** | Branch 1 (`R4_EIGRP`) | **DHCP** | `192.168.20.13` | `255.255.255.128` | `192.168.20.1` | `192.168.10.98` | `R4_EIGRP` pool `BRANCH1_EIGRP` (`SW_Branch1 Fa0/2`) |
+| **`PC_RIPv2`** | Branch 2 (`R5_RIPv2`) | **DHCP** | `192.168.30.12` | `255.255.255.192` | `192.168.30.1` | `192.168.10.98` | `R5_RIPv2` pool `BRANCH2_RIPV2` (`.1`–`.10` excluded) |
+| **`PC_RIPv2_2`** | Branch 2 (`R5_RIPv2`) | **DHCP** | `192.168.30.13` | `255.255.255.192` | `192.168.30.1` | `192.168.10.98` | `R5_RIPv2` pool `BRANCH2_RIPV2` (`SW_Branch2 Fa0/2`) |
+| **`PC_RIPv1`** | Branch 3 (`R6_RIPv1`) | Static | `192.168.100.10` | `255.255.255.0` | `192.168.100.1` | `192.168.10.98` | Legacy RIPv1 client (`SW_Branch3 Fa0/1`) |
+| **`PC_RIPv1_2`** | Branch 3 (`R6_RIPv1`) | Static | `192.168.100.11` | `255.255.255.0` | `192.168.100.1` | `192.168.10.98` | Legacy RIPv1 client (`SW_Branch3 Fa0/2`) |
 | **`Internet_PC`** | ISP User LAN | Static | `198.51.100.10` | `255.255.255.0` | `198.51.100.1` | `8.8.8.8` | Reaches `Web_Server` at `http://203.0.113.10` |
 | **`Public_Server`** | ISP Public Segment | Static | `8.8.8.8` | `255.255.255.0` | `8.8.8.1` | `8.8.8.8` | External ICMP/HTTP/DNS target |

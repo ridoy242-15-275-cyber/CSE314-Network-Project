@@ -1,10 +1,19 @@
 ! ============================================================================
 ! Router: R4_EIGRP (Cisco 2911 + HWIC-2T)
-! Role:   Branch 1 Router (EIGRP AS 100)
+! Role:   Branch 1 Router & DHCP Server (EIGRP AS 100)
 ! ============================================================================
 hostname R4_EIGRP
 !
 no ip domain-lookup
+!
+! --- DHCP Excluded Addresses & Pool: Branch 1 EIGRP LAN (/25) ---
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+!
+ip dhcp pool BRANCH1_EIGRP
+ network 192.168.20.0 255.255.255.128
+ default-router 192.168.20.1
+ dns-server 192.168.10.98
+ domain-name campus.edu
 !
 ! --- Branch 1 LAN (EIGRP AS 100) ---
 interface GigabitEthernet0/0

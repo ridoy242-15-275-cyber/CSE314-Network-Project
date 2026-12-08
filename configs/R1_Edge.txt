@@ -11,6 +11,8 @@ interface GigabitEthernet0/0
  description Link to R2_Core (OSPF Area 0)
  ip address 172.16.0.1 255.255.255.252
  ip nat inside
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 Cse314OspfKey
  duplex auto
  speed auto
  no shutdown
@@ -20,6 +22,8 @@ interface GigabitEthernet0/1
  description Link to R3_Core (OSPF Area 0)
  ip address 172.16.0.10 255.255.255.252
  ip nat inside
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 Cse314OspfKey
  duplex auto
  speed auto
  no shutdown
@@ -44,9 +48,12 @@ interface Serial0/0/0
 ! --- Static Default Route to ISP ---
 ip route 0.0.0.0 0.0.0.0 203.0.113.2
 !
-! --- OSPF Process 1 (Area 0) with Mutual Redistribution & Default Originate ---
+! --- OSPF Process 1 (Area 0) with Hardening, Mutual Redistribution & Default Originate ---
 router ospf 1
  router-id 1.1.1.1
+ area 0 authentication message-digest
+ passive-interface GigabitEthernet0/2
+ passive-interface Serial0/0/0
  network 172.16.0.0 0.0.0.3 area 0
  network 172.16.0.8 0.0.0.3 area 0
  redistribute eigrp 100 subnets

@@ -10,6 +10,8 @@ no ip domain-lookup
 interface GigabitEthernet0/0
  description Link to R1_Edge (OSPF Area 0)
  ip address 172.16.0.9 255.255.255.252
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 Cse314OspfKey
  duplex auto
  speed auto
  no shutdown
@@ -18,6 +20,8 @@ interface GigabitEthernet0/0
 interface GigabitEthernet0/1
  description Link to R2_Core (OSPF Area 0)
  ip address 172.16.0.6 255.255.255.252
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 Cse314OspfKey
  duplex auto
  speed auto
  no shutdown
@@ -29,9 +33,11 @@ interface Serial0/0/0
  clock rate 64000
  no shutdown
 !
-! --- OSPF Process 1 (Area 0) with Mutual Redistribution from RIPv1 ---
+! --- OSPF Process 1 (Area 0) with Hardening & Mutual Redistribution from RIPv1 ---
 router ospf 1
  router-id 3.3.3.3
+ area 0 authentication message-digest
+ passive-interface Serial0/0/0
  network 172.16.0.4 0.0.0.3 area 0
  network 172.16.0.8 0.0.0.3 area 0
  redistribute rip subnets
